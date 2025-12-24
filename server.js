@@ -1,12 +1,41 @@
 import { WebSocketServer } from 'ws';
+import express from 'express';
+import { createProxyMiddleware } from 'http-proxy-middleware';
+import https from 'https';
+import fs from 'fs';
 
-// 创建WebSocket服务器，监听8080端口
-const wss = new WebSocketServer({ port: 8080 });
+// 读取SSL证书和密钥
+let httpsOptions = {};
+try {
+  httpsOptions = {
+    cert: fs.readFileSync('./cert/server.crt'),  // 证书文件路径
+    key: fs.readFileSync('./cert/server.key')     // 私钥文件路径
+  };
+} catch (e) {
+  process.exit(1);
+}
+
+// 创建HTTPS服务器
+const app = express();
+const server = https.createServer(httpsOptions, app);
+
+// 创建WebSocket服务器
+const wss = new WebSocketServer({ server });
+
+// 配置代理中间件
+const proxy = createProxyMiddleware({
+  target: 'https://example.com', // 替换为实际的目标地址
+  changeOrigin: true,
+  pathRewrite: {
+    '^/proxy': '', // 移除 /proxy 前缀
+  },
+});
+
+// 应用代理中间件
+app.use('/proxy', proxy);
 
 // 存储房间信息
 const rooms = new Map();
-
-console.log('信令服务器运行在端口 8080');
 
 // 处理新的WebSocket连接
 wss.on('connection', (ws) => {
@@ -51,6 +80,11 @@ function handleSignalingMessage(ws, data) {
       
     case 'candidate':
       forwardICECandidate(ws, data);
+      break;
+      
+    // 添加远程控制相关的消息类型
+    case 'remote_control':
+      forwardRemoteControl(ws, data);
       break;
       
     // 添加文件传输相关的消息类型
@@ -221,6 +255,40 @@ function forwardICECandidate(ws, data) {
   }
 }
 
+// 转发远程控制事件
+function forwardRemoteControl(ws, data) {
+  const roomId = data.roomId;
+  
+  if (!roomId || !rooms.has(roomId)) {
+    console.log(`房间不存在: ${roomId}`);
+    return;
+  }
+  
+  const room = rooms.get(roomId);
+  console.log(`转发远程控制事件，发送者角色: ${ws.role}，房间ID: ${roomId}`);
+  
+  // 从接收端转发到发送端（屏幕共享场景）
+  if (ws.role === 'receiver' && room.sender) {
+    if (room.sender.readyState === WebSocket.OPEN) {
+      room.sender.send(JSON.stringify(data));
+    }
+  }
+  // 从参与者转发到其他参与者（文件传输场景）
+  else if (ws.role === 'participant') {
+    // 广播给房间内所有其他参与者（包括sender，如果存在）
+    if (room.sender && room.sender !== ws && room.sender.readyState === WebSocket.OPEN) {
+      room.sender.send(JSON.stringify(data));
+    }
+    
+    // 广播给所有receivers中的参与者
+    for (const receiver of room.receivers) {
+      if (receiver !== ws && receiver.readyState === WebSocket.OPEN) {
+        receiver.send(JSON.stringify(data));
+      }
+    }
+  }
+}
+
 // 转发文件元数据
 function forwardFileMetadata(ws, data) {
   const roomId = data.roomId;
@@ -340,50 +408,10 @@ function handleClientDisconnect(ws) {
   }
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+// 启动服务器
+const PORT = 8555;
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`HTTPS 服务器运行在端口 ${PORT}`);
+  console.log(`WSS 信令服务器运行在端口 ${PORT}`);
+});
 

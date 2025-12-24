@@ -98,6 +98,42 @@ const receivedFileName = ref('');
 const sending = ref(false);
 const fileInput = ref<HTMLInputElement | null>(null);
 
+// 1. 连接信令服务器
+const connectSignaling = () => {
+  updateSignalingStatus('connecting', '连接中...')
+  
+  // 使用相对安全的本地地址和端口，根据当前协议自动选择ws或wss
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const signalingServer = ref(`${protocol}//${window.location.hostname}:8555`)  // 修复硬编码IP，使用当前主机名和安全端口
+  ws = new WebSocket(signalingServer.value)
+  
+  ws.onopen = () => {
+    console.log('信令服务器连接成功')
+    updateSignalingStatus('connected', '已连接')
+  };
+
+  ws.onmessage = (event) => {
+    const data = JSON.parse(event.data);
+    handleMessage(data);
+  };
+
+  ws.onerror = (err) => {
+    statusMessage.value = `WebSocket 错误: ${err}`;
+    console.error('WebSocket error:', err);
+  };
+    
+  ws.onclose = () => {
+    statusMessage.value = 'WebSocket 连接已关闭';
+    isConnected.value = false;
+  };
+}
+
+// 2. 更新信令服务器状态
+const updateSignalingStatus = (status: string, message: string) => {
+  isConnected.value = status === 'connected'
+  statusMessage.value = message
+}
+
 // 创建房间
 function createRoom() {
   if (!signalingServer.value) return;

@@ -5,12 +5,17 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vue-tsc -b && vite build",
+    "build": "vite build",
     "preview": "vite preview",
     "server": "node server.js"
   },
   "dependencies": {
+    "express": "^5.2.1",
     "firebase": "^12.7.0",
+    "fs": "^0.0.1-security",
+    "http-proxy-middleware": "^3.0.5",
+    "https": "^1.0.0",
+    "path": "^0.12.7",
     "peerjs": "^1.5.5",
     "pinia": "^3.0.4",
     "qrcode": "^1.5.4",

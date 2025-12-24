@@ -1,4 +1,3 @@
-<!-- src/components/Sender.vue -->
 <template>
   <div class="sender">
     <h3>投屏发送端</h3>
@@ -10,6 +9,14 @@
     <div class="controls">
       <button @click="startCapture" :disabled="isCapturing || signalingStatus !== 'connected'">开始投屏</button>
       <button @click="stopCapture" :disabled="!isCapturing">停止投屏</button>
+    </div>
+
+    <div class="remote-control" v-if="isCapturing && connectionStatus === '已连接'">
+      <h4>远程控制</h4>
+      <div class="control-status">状态: <span :class="controlEnabled ? 'enabled' : 'disabled'">{{ controlEnabled ? '已启用' :
+          '已禁用' }}</span></div>
+      <button @click="toggleControl" class="control-btn">{{ controlEnabled ? '禁用' : '启用' }}远程控制</button>
+      <p>注意：启用远程控制后，接收端可以控制您的屏幕（仅在当前浏览器窗口内）</p>
     </div>
 
     <div class="info" v-if="isCapturing">
@@ -26,6 +33,7 @@
         <button @click="joinRoom" :disabled="!roomId || isCapturing">加入房间</button>
       </div>
     </div>
+    <!-- <iframe ref="targetIframe" :src="targetUrl" width="100%" height="600" @load="onIframeLoad"></iframe> -->
   </div>
 </template>
 
@@ -39,6 +47,7 @@ const signalingStatusText = ref('未连接')
 const connectionStatus = ref('待连接')
 const roomId = ref('')
 const senderId = ref(Math.random().toString(36).substring(2, 10)) // 随机生成发送者ID
+const controlEnabled = ref(false) // 远程控制是否启用
 
 let peerConnection = null
 let ws = null // WebSocket 信令连接
@@ -53,8 +62,9 @@ const updateSignalingStatus = (status, text) => {
 const connectSignaling = () => {
   updateSignalingStatus('connecting', '连接中...')
 
-  // 使用相对安全的本地地址和端口
-  const signalingServer = localStorage.getItem('signalingServer') || `ws://${window.location.hostname}:8080`
+  // 使用相对安全的本地地址和端口，根据当前协议自动选择ws或wss
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const signalingServer = localStorage.getItem('signalingServer') || `${protocol}//${window.location.hostname}:8555`  // 更改为正确的端口
   ws = new WebSocket(signalingServer)
 
   ws.onopen = () => {
@@ -109,6 +119,11 @@ const connectSignaling = () => {
         console.error('添加ICE候选失败:', err, '候选消息:', data.candidate)
       }
     }
+
+    // 处理远程控制事件
+    if (controlEnabled.value && data.type === 'remote_control' && data.eventType) {
+      handleRemoteControlEvent(data)
+    }
   }
 
   ws.onerror = (err) => {
@@ -148,14 +163,18 @@ const createAndSendOffer = async () => {
   if (!peerConnection) return
 
   try {
-    const offer = await peerConnection.createOffer()
+    const offer = await peerConnection.createOffer({
+      offerToReceiveAudio: false,
+      offerToReceiveVideo: false
+    })
     await peerConnection.setLocalDescription(offer)
     if (ws && ws.readyState === WebSocket.OPEN) {
       // 修复消息格式，确保包含完整的SDP信息
       const offerMsg = {
         type: 'offer',
         sdp: offer.sdp,
-        roomId: roomId.value
+        roomId: roomId.value,
+        senderId: senderId.value
       }
       ws.send(JSON.stringify(offerMsg))
       connectionStatus.value = '等待接收端应答'
@@ -163,6 +182,232 @@ const createAndSendOffer = async () => {
   } catch (err) {
     console.error('创建Offer失败:', err)
   }
+}
+
+// 处理远程控制事件
+const handleRemoteControlEvent = (data) => {
+  console.log('处理远程控制事件:', data);
+
+  // 创建并触发对应的事件
+  let event;
+  const { eventType, clientX, clientY, button, buttons, ctrlKey, shiftKey, altKey, metaKey, key, code, keyCode, char, deltaX, deltaY, deltaZ, deltaMode } = data;
+
+  // 验证坐标值是否为有限数值
+  const validX = typeof clientX === 'number' && Number.isFinite(clientX) ? clientX : 0;
+  const validY = typeof clientY === 'number' && Number.isFinite(clientY) ? clientY : 0;
+
+  // 获取目标元素 - 根据接收端传入的坐标信息，精确获取发送端页面上对应位置的实际DOM元素
+  let targetElement;
+  try {
+    // 使用 elementFromPoint 获取坐标位置的元素，这是关键改进
+    targetElement = document.elementFromPoint(validX, validY);
+    
+    // 如果无法获取元素，则使用当前焦点元素，如果还是空则使用body
+    if (!targetElement) {
+      targetElement = document.activeElement || document.body;
+    }
+  } catch (error) {
+    console.error('获取目标元素失败:', error);
+    targetElement = document.activeElement || document.body;
+  }
+
+  console.log('事件目标元素:', targetElement, '坐标:', validX, validY, '元素标签:', targetElement.tagName);
+
+  switch (eventType) {
+    case 'mousemove':
+      event = new MouseEvent('mousemove', {
+        clientX: validX,
+        clientY: validY,
+        buttons: buttons,
+        ctrlKey: ctrlKey,
+        shiftKey: shiftKey,
+        altKey: altKey,
+        metaKey: metaKey,
+        bubbles: true,
+        cancelable: true
+      });
+
+      // 添加调试信息
+      console.log('准备触发鼠标移动事件，目标:', targetElement, '坐标:', validX, validY);
+
+      try {
+        const result = targetElement.dispatchEvent(event);
+        console.log('鼠标移动事件派发结果:', result);
+      } catch (err) {
+        console.error('触发鼠标移动事件失败:', err);
+      }
+
+      console.log('已触发鼠标移动事件');
+      break;
+    case 'mousedown':
+      event = new MouseEvent('mousedown', {
+        clientX: validX,
+        clientY: validY,
+        button: button,
+        buttons: buttons,
+        ctrlKey: ctrlKey,
+        shiftKey: shiftKey,
+        altKey: altKey,
+        metaKey: metaKey,
+        bubbles: true,
+        cancelable: true
+      });
+
+      // 添加调试信息
+      console.log('准备触发鼠标按下事件，目标:', targetElement, '坐标:', validX, validY);
+
+      try {
+        const result = targetElement.dispatchEvent(event);
+        console.log('鼠标按下事件派发结果:', result);
+      } catch (err) {
+        console.error('触发鼠标按下事件失败:', err);
+      }
+
+      console.log('已触发鼠标按下事件');
+      break;
+    case 'mouseup':
+      event = new MouseEvent('mouseup', {
+        clientX: validX,
+        clientY: validY,
+        button: button,
+        buttons: buttons,
+        ctrlKey: ctrlKey,
+        shiftKey: shiftKey,
+        altKey: altKey,
+        metaKey: metaKey,
+        bubbles: true,
+        cancelable: true
+      });
+
+      // 添加调试信息
+      console.log('准备触发鼠标释放事件，目标:', targetElement, '坐标:', validX, validY);
+
+      try {
+        const result = targetElement.dispatchEvent(event);
+        console.log('鼠标释放事件派发结果:', result);
+      } catch (err) {
+        console.error('触发鼠标释放事件失败:', err);
+      }
+
+      console.log('已触发鼠标释放事件');
+      break;
+    case 'click':
+      event = new MouseEvent('click', {
+        clientX: validX,
+        clientY: validY,
+        button: button,
+        buttons: buttons,
+        ctrlKey: ctrlKey,
+        shiftKey: shiftKey,
+        altKey: altKey,
+        metaKey: metaKey,
+        bubbles: true,
+        cancelable: true
+      });
+
+      // 添加调试信息
+      console.log('准备触发点击事件，目标:', targetElement, '坐标:', validX, validY);
+
+      try {
+        const result = targetElement.dispatchEvent(event);
+        console.log('点击事件派发结果:', result);
+      } catch (err) {
+        console.error('触发点击事件失败:', err);
+      }
+
+      console.log('已触发点击事件');
+      break;
+    case 'keydown':
+      // 对于键盘事件，尝试在当前焦点元素上触发
+      const keyTarget = document.activeElement || document.body;
+      event = new KeyboardEvent('keydown', {
+        key: key,
+        code: code,
+        keyCode: keyCode,
+        ctrlKey: ctrlKey,
+        shiftKey: shiftKey,
+        altKey: altKey,
+        metaKey: metaKey,
+        bubbles: true,
+        cancelable: true
+      });
+
+      // 添加调试信息
+      console.log('准备触发键盘按下事件，目标:', keyTarget, '键:', key);
+
+      try {
+        const result = keyTarget.dispatchEvent(event);
+        console.log('键盘按下事件派发结果:', result);
+      } catch (err) {
+        console.error('触发键盘按下事件失败:', err);
+      }
+
+      console.log('已触发键盘按下事件');
+      break;
+    case 'keyup':
+      // 对于键盘事件，尝试在当前焦点元素上触发
+      const keyUpTarget = document.activeElement || document.body;
+      event = new KeyboardEvent('keyup', {
+        key: key,
+        code: code,
+        keyCode: keyCode,
+        ctrlKey: ctrlKey,
+        shiftKey: shiftKey,
+        altKey: altKey,
+        metaKey: metaKey,
+        bubbles: true,
+        cancelable: true
+      });
+
+      // 添加调试信息
+      console.log('准备触发键盘释放事件，目标:', keyUpTarget, '键:', key);
+
+      try {
+        const result = keyUpTarget.dispatchEvent(event);
+        console.log('键盘释放事件派发结果:', result);
+      } catch (err) {
+        console.error('触发键盘释放事件失败:', err);
+      }
+
+      console.log('已触发键盘释放事件');
+      break;
+    case 'wheel':
+      event = new WheelEvent('wheel', {
+        deltaX: deltaX || 0,
+        deltaY: deltaY || 0,
+        deltaZ: deltaZ || 0,
+        deltaMode: deltaMode || 0,
+        clientX: validX,
+        clientY: validY,
+        ctrlKey: ctrlKey,
+        shiftKey: shiftKey,
+        altKey: altKey,
+        metaKey: metaKey,
+        bubbles: true,
+        cancelable: true
+      });
+
+      // 添加调试信息
+      console.log('准备触发滚轮事件，目标:', targetElement, '坐标:', validX, validY, 'deltaY:', deltaY);
+
+      try {
+        const result = targetElement.dispatchEvent(event);
+        console.log('滚轮事件派发结果:', result);
+      } catch (err) {
+        console.error('触发滚轮事件失败:', err);
+      }
+
+      console.log('已触发滚轮事件');
+      break;
+    default:
+      console.log('未知的事件类型:', eventType);
+  }
+}
+
+// 切换远程控制状态
+const toggleControl = () => {
+  controlEnabled.value = !controlEnabled.value;
+  console.log(`远程控制状态: ${controlEnabled.value ? '已启用' : '已禁用'}`);
 }
 
 onMounted(() => {
@@ -273,9 +518,25 @@ const stopCapture = () => {
   }
   isCapturing.value = false
   connectionStatus.value = '待连接'
+  controlEnabled.value = false
 }
 
 onUnmounted(() => stopCapture())
+
+const targetIframe = ref(null)
+const targetUrl = ref('https://example.com') // 目标网页URL
+
+const onIframeLoad = () => {
+  if (targetIframe.value) {
+    // 发送消息给 iframe 内容
+    targetIframe.value.contentWindow.postMessage({
+      type: 'remote_control',
+      eventType: 'mousemove',
+      clientX: 100,
+      clientY: 100
+    }, '*')
+  }
+}
 </script>
 
 <style scoped>
@@ -320,6 +581,42 @@ onUnmounted(() => stopCapture())
   padding: 10px 20px;
   font-size: 16px;
   cursor: pointer;
+}
+
+.remote-control {
+  margin: 20px 0;
+  padding: 15px;
+  background-color: #e7f3ff;
+  border-radius: 4px;
+  border: 1px solid #b3d9ff;
+}
+
+.remote-control .control-status {
+  margin-bottom: 10px;
+}
+
+.remote-control .enabled {
+  color: #28a745;
+  font-weight: bold;
+}
+
+.remote-control .disabled {
+  color: #dc3545;
+  font-weight: bold;
+}
+
+.remote-control .control-btn {
+  padding: 8px 15px;
+  margin-right: 10px;
+  background-color: #007bff;
+  color: white;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.remote-control .control-btn:hover {
+  background-color: #0056b3;
 }
 
 .room-setup {

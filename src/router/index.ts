@@ -35,6 +35,11 @@ const routes = [
     name: 'p2p',
     component: () => import('../views/file-trans/P2PFileTransfer.vue')
   },
+  {
+    path: '/webrtc',
+    name: 'webrtc',
+    component: () => import('../views/webrtc/index.vue')
+  },
 ]
 
 const router = createRouter({
