@@ -14,7 +14,7 @@
     <div class="remote-control" v-if="isCapturing && connectionStatus === '已连接'">
       <h4>远程控制</h4>
       <div class="control-status">状态: <span :class="controlEnabled ? 'enabled' : 'disabled'">{{ controlEnabled ? '已启用' :
-          '已禁用' }}</span></div>
+        '已禁用' }}</span></div>
       <button @click="toggleControl" class="control-btn">{{ controlEnabled ? '禁用' : '启用' }}远程控制</button>
       <p>注意：启用远程控制后，接收端可以控制您的屏幕（仅在当前浏览器窗口内）</p>
     </div>
@@ -39,6 +39,7 @@
 
 <script setup>
 import { ref, onUnmounted, onMounted } from 'vue'
+import { throttle } from 'lodash';
 
 const isCapturing = ref(false)
 const captureStream = ref(null)
@@ -122,7 +123,16 @@ const connectSignaling = () => {
 
     // 处理远程控制事件
     if (controlEnabled.value && data.type === 'remote_control' && data.eventType) {
-      handleRemoteControlEvent(data)
+      if (data.eventType === 'mousemove') {
+        // 定义并立即执行节流函数
+        const throttledHandle = throttle(() => {
+          handleRemoteControlEvent(data);
+        }, 50);
+        throttledHandle(); // 执行节流函数
+      } else {
+        // 非鼠标移动事件直接处理
+        handleRemoteControlEvent(data);
+      }
     }
   }
 
@@ -201,7 +211,8 @@ const handleRemoteControlEvent = (data) => {
   try {
     // 使用 elementFromPoint 获取坐标位置的元素，这是关键改进
     targetElement = document.elementFromPoint(validX, validY);
-    
+    console.log('获取到的目标元素:', targetElement);
+
     // 如果无法获取元素，则使用当前焦点元素，如果还是空则使用body
     if (!targetElement) {
       targetElement = document.activeElement || document.body;
@@ -211,7 +222,7 @@ const handleRemoteControlEvent = (data) => {
     targetElement = document.activeElement || document.body;
   }
 
-  console.log('事件目标元素:', targetElement, '坐标:', validX, validY, '元素标签:', targetElement.tagName);
+  // console.log('事件目标元素:', targetElement, '坐标:', validX, validY, '元素标签:', targetElement.tagName);
 
   switch (eventType) {
     case 'mousemove':

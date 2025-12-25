@@ -105,7 +105,7 @@ const connectSignaling = () => {
   // 使用相对安全的本地地址和端口，根据当前协议自动选择ws或wss
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   const signalingServer = ref(`${protocol}//${window.location.hostname}:8555`)  // 修复硬编码IP，使用当前主机名和安全端口
-  ws = new WebSocket(signalingServer.value)
+  const ws = new WebSocket(signalingServer.value)
   
   ws.onopen = () => {
     console.log('信令服务器连接成功')

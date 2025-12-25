@@ -350,151 +350,180 @@ const unbindControlEvents = () => {
 
 // 鼠标移动事件处理器
 const handleMouseMove = (e) => {
-  if (!videoRef.value) return;
+  if (!controlActive.value) return;
   
-  const rect = videoRef.value.getBoundingClientRect()
-  // 计算视频元素的实际宽高比与原始视频尺寸的比例
-  const scaleX = videoRef.value.videoWidth / rect.width
-  const scaleY = videoRef.value.videoHeight / rect.height
+  const videoRect = e.currentTarget.getBoundingClientRect();
+  // 计算相对于视频元素左上角的坐标
+  const x = e.clientX - videoRect.left;
+  const y = e.clientY - videoRect.top;
   
-  // 计算相对于视频的坐标
-  const x = (e.clientX - rect.left) * scaleX
-  const y = (e.clientY - rect.top) * scaleY
-
-  // 确保坐标值在合理范围内
-  const validX = Math.max(0, Math.min(x, videoRef.value.videoWidth));
-  const validY = Math.max(0, Math.min(y, videoRef.value.videoHeight));
-
-  sendRemoteControlEvent({
-    eventType: 'mousemove',
-    clientX: validX,
-    clientY: validY,
-    buttons: e.buttons,
-    ctrlKey: e.ctrlKey,
-    shiftKey: e.shiftKey,
-    altKey: e.altKey,
-    metaKey: e.metaKey
-  })
+  // 考虑视频元素的缩放比例
+  const videoWidth = videoRef.value.videoWidth;
+  const videoHeight = videoRef.value.videoHeight;
+  
+  if (videoWidth && videoHeight) {
+    // 计算缩放比例
+    const scaleX = videoWidth / videoRect.width;
+    const scaleY = videoHeight / videoRect.height;
+    
+    // 转换为相对于原始屏幕的坐标
+    const screenX = x * scaleX;
+    const screenY = y * scaleY;
+    
+    sendRemoteControlEvent({
+      eventType: 'mousemove',
+      clientX: screenX,
+      clientY: screenY,
+      buttons: e.buttons,
+      ctrlKey: e.ctrlKey,
+      shiftKey: e.shiftKey,
+      altKey: e.altKey,
+      metaKey: e.metaKey
+    });
+  }
 }
 
 // 鼠标按下事件处理器
 const handleMouseDown = (e) => {
-  if (!videoRef.value) return;
+  if (!controlActive.value) return;
   
-  const rect = videoRef.value.getBoundingClientRect()
-  const scaleX = videoRef.value.videoWidth / rect.width
-  const scaleY = videoRef.value.videoHeight / rect.height
+  const videoRect = e.currentTarget.getBoundingClientRect();
+  const x = e.clientX - videoRect.left;
+  const y = e.clientY - videoRect.top;
   
-  const x = (e.clientX - rect.left) * scaleX
-  const y = (e.clientY - rect.top) * scaleY
-
-  // 确保坐标值在合理范围内
-  const validX = Math.max(0, Math.min(x, videoRef.value.videoWidth));
-  const validY = Math.max(0, Math.min(y, videoRef.value.videoHeight));
-
-  sendRemoteControlEvent({
-    eventType: 'mousedown',
-    clientX: validX,
-    clientY: validY,
-    button: e.button,
-    buttons: e.buttons,
-    ctrlKey: e.ctrlKey,
-    shiftKey: e.shiftKey,
-    altKey: e.altKey,
-    metaKey: e.metaKey
-  })
+  const videoWidth = videoRef.value.videoWidth;
+  const videoHeight = videoRef.value.videoHeight;
+  
+  if (videoWidth && videoHeight) {
+    const scaleX = videoWidth / videoRect.width;
+    const scaleY = videoHeight / videoRect.height;
+    
+    const screenX = x * scaleX;
+    const screenY = y * scaleY;
+    
+    sendRemoteControlEvent({
+      eventType: 'mousedown',
+      clientX: screenX,
+      clientY: screenY,
+      button: e.button,
+      buttons: e.buttons,
+      ctrlKey: e.ctrlKey,
+      shiftKey: e.shiftKey,
+      altKey: e.altKey,
+      metaKey: e.metaKey
+    });
+  }
 }
 
 // 鼠标释放事件处理器
 const handleMouseUp = (e) => {
-  if (!videoRef.value) return;
+  if (!controlActive.value) return;
   
-  const rect = videoRef.value.getBoundingClientRect()
-  const scaleX = videoRef.value.videoWidth / rect.width
-  const scaleY = videoRef.value.videoHeight / rect.height
+  const videoRect = e.currentTarget.getBoundingClientRect();
+  const x = e.clientX - videoRect.left;
+  const y = e.clientY - videoRect.top;
   
-  const x = (e.clientX - rect.left) * scaleX
-  const y = (e.clientY - rect.top) * scaleY
-
-  // 确保坐标值在合理范围内
-  const validX = Math.max(0, Math.min(x, videoRef.value.videoWidth));
-  const validY = Math.max(0, Math.min(y, videoRef.value.videoHeight));
-
-  sendRemoteControlEvent({
-    eventType: 'mouseup',
-    clientX: validX,
-    clientY: validY,
-    button: e.button,
-    buttons: e.buttons,
-    ctrlKey: e.ctrlKey,
-    shiftKey: e.shiftKey,
-    altKey: e.altKey,
-    metaKey: e.metaKey
-  })
+  const videoWidth = videoRef.value.videoWidth;
+  const videoHeight = videoRef.value.videoHeight;
+  
+  if (videoWidth && videoHeight) {
+    const scaleX = videoWidth / videoRect.width;
+    const scaleY = videoHeight / videoRect.height;
+    
+    const screenX = x * scaleX;
+    const screenY = y * scaleY;
+    
+    sendRemoteControlEvent({
+      eventType: 'mouseup',
+      clientX: screenX,
+      clientY: screenY,
+      button: e.button,
+      buttons: e.buttons,
+      ctrlKey: e.ctrlKey,
+      shiftKey: e.shiftKey,
+      altKey: e.altKey,
+      metaKey: e.metaKey
+    });
+  }
 }
 
 // 点击事件处理器
 const handleClick = (e) => {
-  if (!videoRef.value) return;
+  if (!controlActive.value) return;
   
-  const rect = videoRef.value.getBoundingClientRect()
-  const scaleX = videoRef.value.videoWidth / rect.width
-  const scaleY = videoRef.value.videoHeight / rect.height
+  const videoRect = e.currentTarget.getBoundingClientRect();
+  const x = e.clientX - videoRect.left;
+  const y = e.clientY - videoRect.top;
   
-  const x = (e.clientX - rect.left) * scaleX
-  const y = (e.clientY - rect.top) * scaleY
-
-  // 确保坐标值在合理范围内
-  const validX = Math.max(0, Math.min(x, videoRef.value.videoWidth));
-  const validY = Math.max(0, Math.min(y, videoRef.value.videoHeight));
-
-  sendRemoteControlEvent({
-    eventType: 'click',
-    clientX: validX,
-    clientY: validY,
-    button: e.button,
-    buttons: e.buttons,
-    ctrlKey: e.ctrlKey,
-    shiftKey: e.shiftKey,
-    altKey: e.altKey,
-    metaKey: e.metaKey
-  })
+  const videoWidth = videoRef.value.videoWidth;
+  const videoHeight = videoRef.value.videoHeight;
+  
+  if (videoWidth && videoHeight) {
+    const scaleX = videoWidth / videoRect.width;
+    const scaleY = videoHeight / videoRect.height;
+    
+    const screenX = x * scaleX;
+    const screenY = y * scaleY;
+    
+    sendRemoteControlEvent({
+      eventType: 'click',
+      clientX: screenX,
+      clientY: screenY,
+      button: e.button,
+      buttons: e.buttons,
+      ctrlKey: e.ctrlKey,
+      shiftKey: e.shiftKey,
+      altKey: e.altKey,
+      metaKey: e.metaKey
+    });
+  }
 }
 
-// 滚轮事件处理器
+// 鼠标滚轮事件处理器
 const handleWheel = (e) => {
-  if (!videoRef.value) return;
+  if (!controlActive.value) return;
   
-  const rect = videoRef.value.getBoundingClientRect()
-  const scaleX = videoRef.value.videoWidth / rect.width
-  const scaleY = videoRef.value.videoHeight / rect.height
+  const videoRect = e.currentTarget.getBoundingClientRect();
+  const x = e.clientX - videoRect.left;
+  const y = e.clientY - videoRect.top;
   
-  const x = (e.clientX - rect.left) * scaleX
-  const y = (e.clientY - rect.top) * scaleY
-
-  // 确保坐标值在合理范围内
-  const validX = Math.max(0, Math.min(x, videoRef.value.videoWidth));
-  const validY = Math.max(0, Math.min(y, videoRef.value.videoHeight));
-
-  sendRemoteControlEvent({
-    eventType: 'wheel',
-    clientX: validX,
-    clientY: validY,
-    deltaX: e.deltaX,
-    deltaY: e.deltaY,
-    deltaZ: e.deltaZ,
-    deltaMode: e.deltaMode,
-    ctrlKey: e.ctrlKey,
-    shiftKey: e.shiftKey,
-    altKey: e.altKey,
-    metaKey: e.metaKey
-  })
+  const videoWidth = videoRef.value.videoWidth;
+  const videoHeight = videoRef.value.videoHeight;
+  
+  if (videoWidth && videoHeight) {
+    const scaleX = videoWidth / videoRect.width;
+    const scaleY = videoHeight / videoRect.height;
+    
+    const screenX = x * scaleX;
+    const screenY = y * scaleY;
+    
+    sendRemoteControlEvent({
+      eventType: 'wheel',
+      clientX: screenX,
+      clientY: screenY,
+      deltaX: e.deltaX,
+      deltaY: e.deltaY,
+      deltaZ: e.deltaZ,
+      deltaMode: e.deltaMode,
+      ctrlKey: e.ctrlKey,
+      shiftKey: e.shiftKey,
+      altKey: e.altKey,
+      metaKey: e.metaKey
+    });
+  }
+  
+  // 阻止默认滚动行为，防止页面滚动
+  e.preventDefault();
 }
 
 // 键盘按下事件处理器
 const handleKeyDown = (e) => {
-  // 阻止默认行为以防止意外的浏览器快捷键操作
-  e.preventDefault()
+  if (!controlActive.value) return;
+  
+  // 阻止某些键的默认行为（如方向键、空格等），防止页面滚动
+  if ([32, 37, 38, 39, 40].includes(e.keyCode)) {
+    e.preventDefault();
+  }
   
   sendRemoteControlEvent({
     eventType: 'keydown',
@@ -505,13 +534,12 @@ const handleKeyDown = (e) => {
     shiftKey: e.shiftKey,
     altKey: e.altKey,
     metaKey: e.metaKey
-  })
+  });
 }
 
 // 键盘释放事件处理器
 const handleKeyUp = (e) => {
-  // 阻止默认行为以防止意外的浏览器快捷键操作
-  e.preventDefault()
+  if (!controlActive.value) return;
   
   sendRemoteControlEvent({
     eventType: 'keyup',
@@ -522,7 +550,7 @@ const handleKeyUp = (e) => {
     shiftKey: e.shiftKey,
     altKey: e.altKey,
     metaKey: e.metaKey
-  })
+  });
 }
 
 // 切换远程控制状态
